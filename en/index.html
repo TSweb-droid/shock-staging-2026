@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SCAI · CSWG 2026 Stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: neutral comparison bench. Single input on the left (with the label of the system that reads each item),
+   twin results and the divergence panel on the right, sticky while scrolling; below, the two references
+   side by side at the same width. One neutral A–E severity scale, shared by both systems. */
+:root{
+  --paper:#f3f5f6; --surface:#ffffff; --sunk:#e8edf0; --ink:#16202a; --muted:#56636f; --line:#d1d9df; --accent:#2a5b87;
+  --agree:#24613f; --agree-bg:#e1f0e6; --diverge:#7d4f00; --diverge-bg:#fbefd6; --bad:#b0302a;
+  --s-a:#e4e9ed; --s-b:#c0ccd5; --s-c:#8a9fb0; --s-d:#52697d; --s-e:#22344a;
+  --on-a:#16202a; --on-b:#16202a; --on-c:#0d1620; --on-d:#ffffff; --on-e:#ffffff;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --f-data:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0f151b; --surface:#172029; --sunk:#1d2832; --ink:#e5ebf0; --muted:#9aa8b4; --line:#2b3945; --accent:#7fb2dc;
+  --agree:#9ad8b2; --agree-bg:#163526; --diverge:#f2cf86; --diverge-bg:#3a2c10; --bad:#f08b80;
+  --s-a:#26323d; --s-b:#384d5e; --s-c:#5d7990; --s-d:#9ab2c5; --s-e:#dbe6ee;
+  --on-a:#e5ebf0; --on-b:#e5ebf0; --on-c:#ffffff; --on-d:#0f151b; --on-e:#0f151b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0f151b; --surface:#172029; --sunk:#1d2832; --ink:#e5ebf0; --muted:#9aa8b4; --line:#2b3945; --accent:#7fb2dc;
+  --agree:#9ad8b2; --agree-bg:#163526; --diverge:#f2cf86; --diverge-bg:#3a2c10; --bad:#f08b80;
+  --s-a:#26323d; --s-b:#384d5e; --s-c:#5d7990; --s-d:#9ab2c5; --s-e:#dbe6ee;
+  --on-a:#e5ebf0; --on-b:#e5ebf0; --on-c:#ffffff; --on-d:#0f151b; --on-e:#0f151b; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
+p{margin:0}
+a{color:var(--accent)}
+button,input,label{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1360px;margin:0 auto;padding-block:18px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+
+/* Header */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px}
+.kicker{font-family:var(--f-display);font-weight:600;font-size:.78rem;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+h1{font-weight:700;font-size:clamp(1.55rem,3.6vw,2.1rem);line-height:1.05;letter-spacing:.005em}
+.sub{color:var(--muted);margin-top:6px;max-width:78ch;font-size:.95rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-weight:600;font-size:.86rem}
+.btn:hover{border-color:var(--accent)}
+.disclosure{font-size:.85rem;color:var(--muted);border-left:3px solid var(--line);padding:2px 0 2px 12px;max-width:110ch}
+.disclosure b{color:var(--ink);font-weight:600}
+
+/* Cases */
+.cases{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.cases-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cases-lab{font-family:var(--f-display);font-weight:600;font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);min-width:82px}
+.case{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:4px 11px;font-size:.84rem;font-weight:500}
+.case:hover{border-color:var(--accent)}
+.case[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+/* Main grid */
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1080px){.main{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:start}}
+
+/* Input */
+form{display:flex;flex-direction:column;gap:12px;min-width:0}
+fieldset{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:0;padding:10px 14px 14px;min-width:0;display:flex;flex-direction:column;gap:10px}
+legend{font-family:var(--f-display);font-weight:600;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:0 6px}
+.who{display:inline-flex;gap:3px;margin-left:6px;vertical-align:1px}
+.who span{font-family:var(--f-data);font-size:.62rem;font-weight:600;letter-spacing:.04em;border:1px solid var(--line);border-radius:4px;padding:0 4px;line-height:1.5;color:var(--muted);text-transform:none}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:10px}
+.num{display:flex;flex-direction:column;gap:3px;min-width:0}
+.num>label{font-size:.84rem;font-weight:600;display:flex;align-items:center;flex-wrap:wrap}
+.box{display:flex;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);overflow:hidden}
+.box:focus-within{border-color:var(--accent)}
+.box input{flex:1;min-width:0;border:0;background:transparent;font-family:var(--f-data);font-weight:600;font-size:1.12rem;padding:6px 8px;font-variant-numeric:tabular-nums}
+.box input:focus{outline:none}
+.box .u{display:grid;place-items:center;padding:0 7px;color:var(--muted);font-size:.74rem;border-left:1px solid var(--line);white-space:nowrap}
+.box.bad{border-color:var(--bad)}
+.err{font-size:.76rem;color:var(--bad);font-weight:600}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:2px 16px}
+.ck{display:flex;gap:9px;align-items:flex-start;font-size:.9rem;line-height:1.3;cursor:pointer;padding:6px 0}
+.ck input{margin-top:1px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.seg{position:relative;display:grid;border:1.5px solid var(--line);border-radius:9px;overflow:hidden}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:grid;place-items:center;text-align:center;padding:7px 6px;font-size:.84rem;font-weight:600;line-height:1.2;cursor:pointer;background:var(--paper);border-left:1px solid var(--line);border-top:1px solid var(--line);margin:-1px 0 0 -1px;min-height:42px}
+.seg input:checked+label{background:var(--ink);color:var(--paper)}
+.seg input:focus-visible+label{outline:3px solid var(--accent);outline-offset:-3px}
+.seg input:disabled+label{opacity:.4;cursor:default}
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg4{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:620px){.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.flabel{font-size:.84rem;font-weight:600;display:flex;align-items:center;flex-wrap:wrap}
+.hint{font-size:.78rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.stepper{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;border:1.5px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper)}
+.stepper button{border:0;background:transparent;font-size:1.3rem;font-weight:600;min-height:42px}
+.stepper button:hover{background:var(--line)}
+.stepper button:disabled{color:var(--line);cursor:default;background:transparent}
+.stepper output{display:grid;place-items:center;font-family:var(--f-data);font-weight:600;font-size:1.2rem;border-inline:1px solid var(--line)}
+.total{display:flex;justify-content:space-between;align-items:baseline;font-size:.86rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
+.total strong{font-family:var(--f-data);font-size:1.25rem;color:var(--ink)}
+details.inv summary{cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:2px 0}
+details.inv[open] summary{margin-bottom:8px}
+
+/* Results */
+.results{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (min-width:1080px){.results{position:sticky;top:calc(12px + env(safe-area-inset-top,0px));max-height:calc(100vh - 24px - env(safe-area-inset-top,0px));overflow-y:auto;padding-bottom:4px}}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:540px){.pair{grid-template-columns:minmax(0,1fr)}}
+.sys{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.sys-h{display:flex;flex-direction:column;gap:1px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.sys-h h2{font-size:1.2rem;font-weight:700;letter-spacing:.02em}
+.sys-h span{font-size:.76rem;color:var(--muted)}
+.sys-main{display:flex;gap:12px;align-items:center}
+.letter{width:76px;height:76px;flex:none;border-radius:10px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:3.2rem;line-height:1;background:var(--sunk);color:var(--muted);transition:background-color .25s}
+.letter.na{font-size:1.9rem}
+.sA{background:var(--s-a);color:var(--on-a)} .sB{background:var(--s-b);color:var(--on-b)} .sC{background:var(--s-c);color:var(--on-c)} .sD{background:var(--s-d);color:var(--on-d)} .sE{background:var(--s-e);color:var(--on-e)}
+.letter.sA{box-shadow:inset 0 0 0 1px var(--line)}
+.sys-title{font-family:var(--f-display);font-weight:700;font-size:1.2rem;line-height:1.15}
+.sys-rule{font-family:var(--f-data);font-size:.76rem;color:var(--muted);margin-top:2px}
+.sys-why{font-size:.88rem;color:var(--muted)}
+.sys-why b{color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:.78rem;font-weight:600;border-radius:6px;padding:3px 8px;background:var(--sunk);color:var(--ink)}
+.chip.mod{background:var(--ink);color:var(--paper)}
+.chip.warn{background:var(--diverge-bg);color:var(--diverge)}
+
+.verdict{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.v-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{font-family:var(--f-display);font-weight:700;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 10px}
+.pill.ok{background:var(--agree-bg);color:var(--agree)}
+.pill.no{background:var(--diverge-bg);color:var(--diverge)}
+.pill.na{background:var(--sunk);color:var(--muted)}
+.v-h h3{font-size:1.05rem;font-weight:600}
+.reasons{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.reasons li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding-left:12px;border-left:3px solid var(--line)}
+.reasons li.k-principio{border-left-color:var(--diverge)}
+.r-cat{font-family:var(--f-display);font-weight:600;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.r-t{font-weight:600;font-size:.92rem}
+.r-x{font-size:.86rem;color:var(--muted)}
+.v-empty{font-size:.88rem;color:var(--muted)}
+
+/* References */
+.refs{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:8px}
+@media (min-width:1080px){.refs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ref{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ref h2,.sec h2{font-size:1.05rem;font-weight:700}
+.ref p.cap{font-size:.82rem;color:var(--muted)}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:separate;border-spacing:3px;width:100%;font-size:.8rem;line-height:1.3}
+th,td{padding:6px 7px;border-radius:5px;vertical-align:top;text-align:left}
+.mx-s{min-width:640px}
+.mx-c{min-width:560px;font-variant-numeric:tabular-nums}
+.mx-c td,.mx-c thead th{text-align:center;font-family:var(--f-data);font-weight:600}
+.mx-c td.op{font-family:var(--f-body);font-size:.68rem;letter-spacing:.08em;color:var(--muted)}
+th.rowh{font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;vertical-align:middle;text-align:left!important;font-family:var(--f-body)!important}
+thead th.lt{font-family:var(--f-display);font-weight:700;font-size:1.25rem;text-align:center;padding:3px}
+thead th.lt small{display:block;font-family:var(--f-body);font-size:.6rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+tbody td{background:var(--paper);border:1px solid var(--line)}
+.has-on .col:not(.on){opacity:.38}
+td.col.on{border:2px solid var(--ink)}
+.mx-c .col.alsoon{opacity:.75}
+.legend{font-size:.78rem;color:var(--muted)}
+
+.sec{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.t-cmp{min-width:760px;font-size:.84rem}
+.t-cmp thead th{font-family:var(--f-display);font-weight:600;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--sunk)}
+.t-cmp tbody th{font-weight:600;font-size:.84rem;background:var(--sunk);width:15%}
+.t-cmp td{width:42.5%}
+.foot{font-size:.8rem;color:var(--muted);max-width:110ch;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.foot ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:3px}
+
+/* System order (Swap button) */
+[data-swap="1"] .o-scai{order:2} [data-swap="1"] .o-cswg{order:1}
+.bar .o-scai{order:1} .bar .bv{order:2} .bar .o-cswg{order:3}
+[data-swap="1"] .bar .o-scai{order:3} [data-swap="1"] .bar .o-cswg{order:1}
+
+/* Phone bar */
+.bar{display:none}
+@media (max-width:1079px){
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  .bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:10px;align-items:center;justify-content:space-between;
+    padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+    background:var(--surface);border:0;border-top:1px solid var(--line);width:100%;text-align:left;box-shadow:0 -8px 20px -16px rgba(0,0,0,.5)}
+  .bar.off{transform:translateY(110%)}
+}
+.bar .bs{display:flex;gap:8px;align-items:center}
+.bar .bl{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:1.6rem;background:var(--sunk);color:var(--muted)}
+.bar .bn{font-family:var(--f-data);font-size:.72rem;color:var(--muted)}
+.bar .bv{font-size:.8rem;font-weight:700}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+.t-diff{min-width:640px;font-size:.84rem}
+.t-diff thead th{font-family:var(--f-display);font-weight:600;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--sunk)}
+.t-diff tbody th{font-weight:600;background:var(--sunk);width:22%}
+.t-diff td{width:39%}
+.t-diff td.hl{background:var(--diverge-bg);color:var(--diverge)}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="root" data-swap="0">
+  <header class="top">
+    <div>
+      <p class="kicker">Masterclass · Cardiogenic shock staging</p>
+      <h1>SCAI 2026 and CSWG 2026 on the same patient</h1>
+      <p class="sub">Enter the data once. The two classifications assign the stage in parallel and every divergence is traced back to the rule that produces it. Next to each item is the system that reads it.</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="swap" aria-pressed="false">Swap order</button>
+      <button type="button" class="btn" id="reset">Reset</button>
+    </div>
+  </header>
+
+  <p class="disclosure"><b>Teaching and research tool.</b> SCAI 2026 leaves the stage to integrated clinical judgement and provides no algorithm: its reading here is an operationalisation of the definitions, of Table 2 and of the bedside checklist in the supplementary material (S5), selectable. CSWG 2026 is implemented literally from the Central Illustration (pre-proof version). It is not a medical device and must not guide decisions on individual patients. Data stay in the browser.</p>
+
+  <section class="cases" aria-label="Example cases">
+    <div class="cases-row"><span class="cases-lab">Agree</span><span id="cases-ok" class="cases-row"></span></div>
+    <div class="cases-row"><span class="cases-lab">Disagree</span><span id="cases-no" class="cases-row"></span></div>
+  </section>
+
+  <div class="main">
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>Context</legend>
+        <span class="flabel" id="ctx-l">Scope of application<span class="who"><span>SCAI</span></span></span>
+        <div class="seg seg3" role="radiogroup" aria-labelledby="ctx-l">
+          <input type="radio" name="ctx" id="ctx-acute" value="acute" checked><label for="ctx-acute">Acute event or high-risk procedure</label>
+          <input type="radio" name="ctx" id="ctx-hf" value="hf"><label for="ctx-hf">High-risk chronic HF</label>
+          <input type="radio" name="ctx" id="ctx-none" value="none"><label for="ctx-none">Neither</label>
+        </div>
+        <span class="flabel" id="src-l">SCAI thresholds to apply<span class="who"><span>SCAI</span></span></span>
+        <div class="seg seg2" role="radiogroup" aria-labelledby="src-l">
+          <input type="radio" name="src" id="src-t2" value="t2" checked><label for="src-t2">Table 2 of the text</label>
+          <input type="radio" name="src" id="src-s5" value="s5"><label for="src-s5">Bedside checklist (Suppl. S5)</label>
+        </div>
+        <span class="hint">The two SCAI sources differ at the boundaries: lactate ≥2 or &gt;2 and ≥8 or &gt;8 mmol/L; pH ≤7.2 or &lt;7.2; HR ≥100 or &gt;100 excluding tachyarrhythmias; base deficit only in Table 2.</span>
+      </fieldset>
+
+      <fieldset>
+        <legend>Pressure and rate</legend>
+        <div class="nums">
+          <div class="num"><label for="sbp">SBP<span class="who"><span>SCAI</span><span>CSWG</span></span></label><div class="box" id="sbp-box"><input id="sbp" inputmode="decimal" autocomplete="off"><span class="u">mmHg</span></div><span class="err" id="sbp-err" hidden></span></div>
+          <div class="num"><label for="map">MAP<span class="who"><span>SCAI</span></span></label><div class="box" id="map-box"><input id="map" inputmode="decimal" autocomplete="off"><span class="u">mmHg</span></div><span class="err" id="map-err" hidden></span></div>
+          <div class="num"><label for="hr">HR<span class="who"><span>SCAI</span></span></label><div class="box" id="hr-box"><input id="hr" inputmode="decimal" autocomplete="off"><span class="u">bpm</span></div><span class="err" id="hr-err" hidden></span></div>
+        </div>
+        <div class="checks">
+          <label class="ck"><input type="checkbox" id="drop30"><span>SBP drop &gt;30 mmHg from baseline<span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="tachy"><span>Arrhythmic tachycardia <small>(excluded by the S5 checklist)</small><span class="who"><span>SCAI</span></span></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Perfusion</legend>
+        <div class="nums">
+          <div class="num"><label for="lac">Lactate<span class="who"><span>SCAI</span><span>CSWG</span></span></label><div class="box" id="lac-box"><input id="lac" inputmode="decimal" autocomplete="off"><span class="u">mmol/L</span></div><span class="err" id="lac-err" hidden></span></div>
+          <div class="num"><label for="ph">pH<span class="who"><span>SCAI</span></span></label><div class="box" id="ph-box"><input id="ph" inputmode="decimal" autocomplete="off"></div><span class="err" id="ph-err" hidden></span></div>
+          <div class="num"><label for="bd">Base deficit<span class="who"><span>SCAI</span></span></label><div class="box" id="bd-box"><input id="bd" inputmode="decimal" autocomplete="off"><span class="u">mEq/L</span></div><span class="err" id="bd-err" hidden></span></div>
+        </div>
+        <div class="checks">
+          <label class="ck"><input type="checkbox" id="skin"><span>Cold, mottled skin or delayed capillary refill<span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="mental"><span>Acute alteration in mental status<span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="olig"><span>Urine output &lt;30 mL/h <small>(Table 2)</small> or &lt;0.5 mL/kg/h <small>(S5)</small><span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="creat"><span>Creatinine ×1.5 <small>(or +0.3 mg/dL, Table 2 only)</small> or GFR −50%<span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="transam"><span>Raised AST and ALT<span class="who"><span>SCAI</span></span></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Current support</legend>
+        <div class="two">
+          <div class="num"><span class="flabel" id="drugs-l">Vasoactive drugs<span class="who"><span>SCAI</span><span>CSWG</span></span></span>
+            <div class="stepper" role="group" aria-labelledby="drugs-l"><button type="button" id="drugs-minus" aria-label="One drug fewer">−</button><output id="drugs" aria-live="polite">0</output><button type="button" id="drugs-plus" aria-label="One drug more">+</button></div>
+            <span class="hint">Dopamine, dobutamine, milrinone, epinephrine, norepinephrine, vasopressin, levosimendan</span></div>
+          <div class="num"><span class="flabel" id="dev-l">tMCS devices<span class="who"><span>SCAI</span><span>CSWG</span></span></span>
+            <div class="stepper" role="group" aria-labelledby="dev-l"><button type="button" id="dev-minus" aria-label="One device fewer">−</button><output id="dev" aria-live="polite">0</output><button type="button" id="dev-plus" aria-label="One device more">+</button></div>
+            <span class="hint">IABP, Impella (2.5, CP, 5.0, 5.5), percutaneous RVAD, VA-ECMO</span></div>
+        </div>
+        <div class="total"><span>Total drugs + tMCS (CSWG count)</span><strong id="tot">0</strong></div>
+        <label class="ck"><input type="checkbox" id="forshock" checked><span>Supports started for cardiogenic shock (not empirical inotrope or Impella for protected PCI)<span class="who"><span>SCAI</span><span>CSWG</span></span></span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Course after the initial strategy</legend>
+        <span class="flabel" id="traj-l">Trajectory<span class="who"><span>SCAI</span></span></span>
+        <div class="seg seg4" role="radiogroup" aria-labelledby="traj-l">
+          <input type="radio" name="traj" id="traj-first" value="first" checked><label for="traj-first">First assessment</label>
+          <input type="radio" name="traj" id="traj-improving" value="improving"><label for="traj-improving">Improving</label>
+          <input type="radio" name="traj" id="traj-flat" value="flat"><label for="traj-flat">Not improved at 4–6 h</label>
+          <input type="radio" name="traj" id="traj-worsening" value="worsening"><label for="traj-worsening">Worsening at 2–3 h</label>
+        </div>
+        <div class="checks">
+          <label class="ck"><input type="checkbox" id="profound"><span>Profound hypotension despite maximal support <small>(usually several high-dose vasoactives and MCS, S5)</small><span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="mof"><span>Severe multiorgan failure<span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="boli"><span>Vasopressor boluses to maintain MAP<span class="who"><span>SCAI</span></span></span></label>
+          <label class="ck"><input type="checkbox" id="cpr"><span>Ongoing CPR, near-absent pulses or multiple defibrillations<span class="who"><span>SCAI</span></span></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Cardiac arrest</legend>
+        <div class="two">
+          <div class="num"><span class="flabel" id="ca-l">Location<span class="who"><span>CSWG</span></span></span>
+            <div class="seg seg3" role="radiogroup" aria-labelledby="ca-l">
+              <input type="radio" name="ca" id="ca-none" value="none" checked><label for="ca-none">None</label>
+              <input type="radio" name="ca" id="ca-ohca" value="ohca"><label for="ca-ohca">OHCA</label>
+              <input type="radio" name="ca" id="ca-ihca" value="ihca"><label for="ca-ihca">IHCA</label>
+            </div></div>
+          <div class="num"><span class="flabel" id="neuro-l">Neurological status<span class="who"><span>SCAI</span></span></span>
+            <div class="seg seg2" role="radiogroup" aria-labelledby="neuro-l">
+              <input type="radio" name="neuro" id="neuro-coma" value="coma" checked><label for="neuro-coma">Coma or suspected anoxic injury</label>
+              <input type="radio" name="neuro" id="neuro-awake" value="awake"><label for="neuro-awake">Awake, follows commands</label>
+            </div></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <details class="inv" id="inv">
+          <summary>Invasive haemodynamics, if available</summary>
+          <div class="nums">
+            <div class="num"><label for="ci">CI<span class="who"><span>SCAI</span></span></label><div class="box" id="ci-box"><input id="ci" inputmode="decimal" autocomplete="off"><span class="u">L/min/m²</span></div><span class="err" id="ci-err" hidden></span></div>
+            <div class="num"><label for="pcwp">PCWP<span class="who"><span>SCAI</span></span></label><div class="box" id="pcwp-box"><input id="pcwp" inputmode="decimal" autocomplete="off"><span class="u">mmHg</span></div><span class="err" id="pcwp-err" hidden></span></div>
+            <div class="num"><label for="cvp">CVP<span class="who"><span>SCAI</span></span></label><div class="box" id="cvp-box"><input id="cvp" inputmode="decimal" autocomplete="off"><span class="u">mmHg</span></div><span class="err" id="cvp-err" hidden></span></div>
+            <div class="num"><label for="sat">PA sat<span class="who"><span>SCAI</span></span></label><div class="box" id="sat-box"><input id="sat" inputmode="decimal" autocomplete="off"><span class="u">%</span></div><span class="err" id="sat-err" hidden></span></div>
+          </div>
+          <p class="hint" style="margin-top:6px">For SCAI these values are supporting findings: they comment on the stage but do not determine it. In the S5 checklist CI &lt;2.5 and CVP &gt;10 or PCWP &gt;15 already appear in stage B; CI &lt;2.2 in stage C. CSWG 2026 does not use them.</p>
+        </details>
+      </fieldset>
+    </form>
+
+    <aside class="results" id="results" aria-live="polite">
+      <div class="pair">
+        <section class="sys o-scai" aria-labelledby="h-scai">
+          <div class="sys-h"><h2 id="h-scai">SCAI 2026</h2><span>Expert consensus · three pillars</span></div>
+          <div class="sys-main"><div class="letter na" id="s-letter">–</div><div><p class="sys-title" id="s-title">–</p><p class="sys-rule" id="s-rule"></p></div></div>
+          <p class="sys-why" id="s-why"></p>
+          <div class="chips" id="s-chips"></div>
+        </section>
+        <section class="sys o-cswg" aria-labelledby="h-cswg">
+          <div class="sys-h"><h2 id="h-cswg">CSWG 2026</h2><span>Registry-derived matrix · 3 variables</span></div>
+          <div class="sys-main"><div class="letter na" id="c-letter">–</div><div><p class="sys-title" id="c-title">–</p><p class="sys-rule" id="c-rule"></p></div></div>
+          <p class="sys-why" id="c-why"></p>
+          <div class="chips" id="c-chips"></div>
+        </section>
+      </div>
+      <section class="verdict" aria-labelledby="v-title">
+        <div class="v-h"><span class="pill na" id="v-pill">–</span><h3 id="v-title">Comparison</h3></div>
+        <ul class="reasons" id="v-list"></ul>
+        <p class="v-empty" id="v-empty" hidden></p>
+      </section>
+    </aside>
+  </div>
+
+  <div class="refs" id="refs">
+    <section class="ref o-scai" aria-labelledby="r-scai">
+      <h2 id="r-scai">SCAI 2026 · Table 2 in brief</h2>
+      <p class="cap">The document’s “typically includes” and “may include”. Not all findings are needed for a stage. Active column highlighted.</p>
+      <div class="tscroll"><table class="mx-s" id="mxs"><thead><tr id="mxs-h"><th></th></tr></thead><tbody id="mxs-b"></tbody></table></div>
+    </section>
+    <section class="ref o-cswg" aria-labelledby="r-cswg">
+      <h2 id="r-cswg">CSWG 2026 · Central Illustration</h2>
+      <p class="cap">Each column reads (SBP ⟨op⟩ lactate) ⟨op⟩ total drugs + tMCS. If several columns are true the most severe applies, highlighted; the other true columns stay lighter.</p>
+      <div class="tscroll"><table class="mx-c" id="mxc"><thead><tr id="mxc-h"><th></th></tr></thead><tbody id="mxc-b"></tbody></table></div>
+    </section>
+  </div>
+
+  <section class="sec" aria-labelledby="diff-h">
+    <h2 id="diff-h">SCAI 2026: Table 2 and the bedside checklist do not match</h2>
+    <p class="legend">The “SCAI thresholds to apply” selector switches between the two sources. Highlighted: differences that can change the letter.</p>
+    <div class="tscroll">
+      <table class="t-diff">
+        <thead><tr><th>Item</th><th>Table 2 (text)</th><th>S5 checklist (supplement)</th></tr></thead>
+        <tbody>
+          <tr><th>Lactate, stage C</th><td class="hl">≥2 mmol/L</td><td class="hl">&gt;2 mmol/L</td></tr>
+          <tr><th>Lactate, stage E</th><td class="hl">≥8 mmol/L</td><td class="hl">&gt;8 mmol/L</td></tr>
+          <tr><th>Acidosis, stage E</th><td class="hl">pH ≤7.2; base deficit &gt;10 mEq/L</td><td class="hl">pH &lt;7.2; multiorgan failure</td></tr>
+          <tr><th>HR, stage B</th><td class="hl">≥100 bpm</td><td class="hl">&gt;100 bpm, excluding tachyarrhythmias</td></tr>
+          <tr><th>Urine output, stage C</th><td>&lt;30 mL/h</td><td>&lt;0.5 mL/kg/h</td></tr>
+          <tr><th>Creatinine, stage C</th><td>×1.5 or +0.3 mg/dL, or GFR −50%</td><td>×1.5 or GFR −50%</td></tr>
+          <tr><th>Haemodynamics, stage B</th><td>CI &lt;2.5; PA sat &lt;60%</td><td>CI &lt;2.5; CVP &gt;10 and/or PCWP &gt;15</td></tr>
+          <tr><th>Haemodynamics, stage C</th><td>CI &lt;2.2; PCWP &gt;15; CVP &gt;10. Hypotension not required</td><td>CI &lt;2.2; PCWP &gt;15; need for inotropes, vasopressors or MCS to normalise CI or perfusion. “Usually hypotensive”</td></tr>
+          <tr><th>Stage A</th><td>SBP ≥100; CI ≥2.5; PA sat ≥65%</td><td>SBP &gt;100; CI &gt;2.5; PA sat &gt;65%</td></tr>
+          <tr><th>Arrest modifier</th><td>Note: “arrest and ongoing CPR”</td><td>Arrest with suspected anoxic injury, with neurological criteria</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="cmp-h">
+    <h2 id="cmp-h">The rules compared</h2>
+    <div class="tscroll">
+      <table class="t-cmp">
+        <thead><tr><th>Item</th><th>SCAI 2026</th><th>CSWG 2026</th></tr></thead>
+        <tbody>
+          <tr><th>Nature</th><td>Expert consensus, vote with a 75% threshold. Integrated clinical judgement on examination, biochemistry and haemodynamics. No algorithm.</td><td>Revision of the CSWG 2022 criteria on a registry (11,640 patients, 36 centres) and external application in HCA (1,417,637 patients, 161 hospitals). Three-variable matrix.</td></tr>
+          <tr><th>Hypoperfusion</th><td>Clinical signs, lactate ≥2 (Table 2) or &gt;2 mmol/L (S5), creatinine, transaminases. In HF-CS a near-normal lactate does not exclude it.</td><td>Lactate &gt;2 mmol/L. The authors acknowledge that lactate alone may not be enough.</td></tr>
+          <tr><th>Stage B</th><td>Haemodynamic instability without hypoperfusion. Normotensive hypoperfusion is C.</td><td>SBP 60–&lt;90 or lactate &gt;2–5, without supports. Normotensive hypoperfusion with lactate 2–5 is B.</td></tr>
+          <tr><th>Stage C</th><td>Hypoperfusion requiring intervention beyond volume, with or without hypotension.</td><td>SBP 60–&lt;90 and lactate &gt;2–5 without supports, or SBP ≥90 and lactate ≤2 with 1–2 supports (only with a diagnosis of CS).</td></tr>
+          <tr><th>Stage D</th><td>Failure of the initial strategy: hypoperfusion worsening (2–3 h) or not improving (4–6 h). Cannot be assigned at the first assessment.</td><td>Lactate &gt;5–10 without supports; SBP 60–&lt;90 or lactate &gt;2–10 with 1–2 supports; any SBP ≥60 and lactate ≤10 with 3–4 supports.</td></tr>
+          <tr><th>Stage E</th><td>Ongoing or impending circulatory collapse: lactate ≥8 (Table 2) or &gt;8 (S5), vasopressor boluses, CPR, profound hypotension despite maximal support, multiorgan failure, severe acidosis.</td><td>SBP &lt;60 or lactate &gt;10 or ≥5 drugs + tMCS.</td></tr>
+          <tr><th>Therapy</th><td>Type and intensity of therapy alone do not define the stage; they are complementary evidence (Table 1, S2). The S5 checklist lists among the findings of C the need for support to normalise CI or perfusion. ECLS alone does not make E.</td><td>The total number of drugs and devices is a criterion. VIS does not improve the model (p=0.159).</td></tr>
+          <tr><th>Arrest</th><td>“Arrest” modifier at any stage for arrest with suspected anoxic injury: not following commands, markers of brain injury, CT or MRI, high MIRACLE2 (S5). The note to Table 2 instead refers to “arrest and ongoing CPR”.</td><td>OHCA is a stage modifier; IHCA is automatic stage E (Table 2), “likely E” in the Central Illustration.</td></tr>
+          <tr><th>Stage A</th><td>Clear, actionable risk: coronary, electrophysiological, structural and heart failure groups.</td><td>“No CS”: SBP ≥90, lactate 0–2, no support.</td></tr>
+          <tr><th>Operational definitions</th><td>The supplement (S3–S4) lists seven published definitions of stage B and seven of C, including CSWG 2022. Six of the seven C definitions use therapy directly.</td><td>A single published matrix, with calculation code.</td></tr>
+          <tr><th>Scope</th><td>Acute or acute-on-chronic event, high-risk procedures; AMI, HF, valvular, RV, mixed, post-cardiotomy and paediatric phenotypes.</td><td>HF-CS and MI-CS: a single system for both. Other aetiologies excluded from the analysis.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>Rules of the SCAI operationalisation used here: hypoperfusion = at least one clinical sign or biochemical marker (lactate above threshold, creatinine, transaminases). E = lactate above threshold, vasopressor boluses, CPR, profound hypotension despite maximal support, severe multiorgan failure, or severe acidosis in the presence of hypoperfusion (Table 2, Fig. 7, S5). D = hypoperfusion with an unfavourable trajectory after therapy has started. Without hypoperfusion but with supports started for shock, the recovery pathway applies (C). CSWG: the eight columns are evaluated literally; with IHCA the stage is E as per Table 2, and the letter from the matrix alone is also shown.</p>
+    <ol>
+      <li>Baran DA, Naidu SS, Jentzer JC, et al. 2026 SCAI SHOCK Classification Expert Consensus Update: Refined Staging and Incorporation of Clinical Phenotypes and Patient Populations. J Soc Cardiovasc Angiogr Interv 2026; corrected proof 105736. doi:10.1016/j.jscai.2026.105736</li>
+      <li>2026 SCAI SHOCK Classification Update – Supplemental Materials: Tables S1–S5.</li>
+      <li>Ton VK, Li S, Zweck E, et al.; Kapur NK. Updated Staging System to Define Cardiogenic Shock Severity: A Cardiogenic Shock Working Group Report. J Card Fail 2026; Journal Pre-proof. doi:10.1016/j.cardfail.2026.10.004</li>
+    </ol>
+  </footer>
+  <button type="button" class="bar" id="bar" aria-label="Go to results">
+    <span class="bs o-scai"><span class="bn">SCAI</span><span class="bl" id="b-s">–</span></span>
+    <span class="bv" id="b-v">–</span>
+    <span class="bs o-cswg"><span class="bn">CSWG</span><span class="bl" id="b-c">–</span></span>
+  </button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const fmt=v=>String(v);
+  const ORD={A:0,B:1,C:2,D:3,E:4};
+  const SNAME={A:"At risk",B:"Beginning",C:"Classic",D:"Deteriorating",E:"Extremis"};
+
+  /* ---------- SCAI reference table ---------- */
+  const SROWS=[
+    ["Clinical perfusion",{A:"Warm, well perfused; normal JVP",B:"Warm, well perfused; raised JVP, rales",C:"Cold and clammy, mottled; altered mental status; urine output <30 mL/h",D:"Signs of hypoperfusion worsening or not improving",E:"Typically unconscious; near-absent pulses"}],
+    ["Lactate",{A:"Normal",B:"Normal",C:"≥2 mmol/L",D:"Rising or persistently >2",E:"≥8 mmol/L"}],
+    ["Organs, acid–base",{A:"Baseline renal and liver function",B:"Mild renal or liver injury; raised BNP and troponin",C:"Creatinine ×1.5 or +0.3 mg/dL or GFR −50%; raised AST and ALT",D:"Worsening renal and liver function",E:"pH ≤7.2; base deficit >10 mEq/L"}],
+    ["Pressure and HR",{A:"SBP ≥100 or baseline; HR <100",B:"SBP <90, MAP <60 or drop >30; HR ≥100",C:"Hypotension possible, not required",D:"As C",E:"Profound hypotension despite maximal support"}],
+    ["Invasive haemodynamics",{A:"CI ≥2.5; CVP <10; PCWP <15; PA sat ≥65%",B:"CI <2.5; PA sat <60%",C:"CI <2.2; PCWP >15; CVP >10",D:"As C",E:"—"}],
+    ["Course and support",{A:"—",B:"—",C:"Intervention beyond volume",D:"Failure of the initial strategy; escalation or addition of MCS",E:"Vasopressor boluses; ongoing CPR"}]
+  ];
+  const SL=["A","B","C","D","E"];
+  SL.forEach(s=>{const th=document.createElement("th");th.className="lt col s"+s;th.dataset.s=s;th.innerHTML=s+"<small>"+SNAME[s]+"</small>";$("mxs-h").appendChild(th);});
+  SROWS.forEach(([lab,o])=>{const tr=document.createElement("tr");tr.innerHTML='<th class="rowh" scope="row">'+lab+'</th>';SL.forEach(s=>{const td=document.createElement("td");td.className="col";td.dataset.s=s;td.textContent=o[s];tr.appendChild(td);});$("mxs-b").appendChild(tr);});
+
+  /* ---------- CSWG matrix ---------- */
+  const SB={ge90:[s=>s>=90,"≥90"],r6090:[s=>s>=60&&s<90,"60–<90"],ge60:[s=>s>=60,"≥60"],lt60:[s=>s<60,"<60"]};
+  const LA={r02:[l=>l>=0&&l<=2,"0–2"],r25:[l=>l>2&&l<=5,">2–5"],r510:[l=>l>5&&l<=10,">5–10"],r210:[l=>l>2&&l<=10,">2–10"],r010:[l=>l>=0&&l<=10,"0–10"],gt10:[l=>l>10,">10"]};
+  const NN={z:[n=>n===0,"0"],r12:[n=>n>=1&&n<=2,"1–2"],r34:[n=>n>=3&&n<=4,"3–4"],ge5:[n=>n>=5,"≥5"]};
+  const COLS=[
+    {id:"A",s:"A",sb:"ge90",o1:"AND",la:"r02",o2:"AND",n:"z"},
+    {id:"B",s:"B",sb:"r6090",o1:"OR",la:"r25",o2:"AND",n:"z"},
+    {id:"C1",s:"C",sb:"r6090",o1:"AND",la:"r25",o2:"AND",n:"z"},
+    {id:"C2",s:"C",sb:"ge90",o1:"AND",la:"r02",o2:"AND",n:"r12"},
+    {id:"D1",s:"D",sb:"ge60",o1:"AND",la:"r510",o2:"AND",n:"z"},
+    {id:"D2",s:"D",sb:"r6090",o1:"OR",la:"r210",o2:"AND",n:"r12"},
+    {id:"D3",s:"D",sb:"ge60",o1:"AND",la:"r010",o2:"AND",n:"r34"},
+    {id:"E",s:"E",sb:"lt60",o1:"OR",la:"gt10",o2:"OR",n:"ge5"}
+  ];
+  const CLAB={A:"A",B:"B",C1:"C (1)",C2:"C (2)",D1:"D (1)",D2:"D (2)",D3:"D (3)",E:"E"};
+  const comb=(op,a,b)=>op==="AND"?(a&&b):(a||b);
+  (function(){
+    const h=$("mxc-h");
+    COLS.forEach(c=>{const th=document.createElement("th");th.className="lt col s"+c.s;th.dataset.c=c.id;th.innerHTML=c.s+"<small>"+(c.id==="A"?"No CS":(c.id.length>1?"("+c.id[1]+")":"&nbsp;"))+"</small>";h.appendChild(th);});
+    const rows=[["SBP mmHg",c=>SB[c.sb][1],""],["",c=>c.o1,"op"],["Lactate mmol/L",c=>LA[c.la][1],""],["",c=>c.o2,"op"],["Drugs + tMCS",c=>NN[c.n][1],""]];
+    rows.forEach(([lab,f,cls])=>{const tr=document.createElement("tr");tr.innerHTML='<th class="rowh" scope="row">'+lab+'</th>';COLS.forEach(c=>{const td=document.createElement("td");td.className="col "+cls;td.dataset.c=c.id;td.textContent=f(c);tr.appendChild(td);});$("mxc-b").appendChild(tr);});
+  })();
+
+  /* ---------- Input ---------- */
+  const st={drugs:0,dev:0}, LIM={drugs:7,dev:4};
+  function setStep(k,v){st[k]=Math.max(0,Math.min(LIM[k],v));$(k).textContent=st[k];$(k+"-minus").disabled=st[k]===0;$(k+"-plus").disabled=st[k]===LIM[k];$("tot").textContent=st.drugs+st.dev;}
+  ["drugs","dev"].forEach(k=>{$(k+"-minus").addEventListener("click",()=>{setStep(k,st[k]-1);touched();update();});$(k+"-plus").addEventListener("click",()=>{setStep(k,st[k]+1);touched();update();});});
+  const RANGES={sbp:[0,300],map:[0,250],hr:[0,300],lac:[0,30],ph:[6.5,7.8],bd:[0,40],ci:[0,10],pcwp:[0,60],cvp:[0,40],sat:[0,100]};
+  let invalid=false;
+  function parse(id){
+    const [mn,mx]=RANGES[id], raw=$(id).value.trim().replace(",","."), box=$(id+"-box"), err=$(id+"-err");
+    box.classList.remove("bad"); err.hidden=true;
+    if(raw==="") return null;
+    const v=Number(raw);
+    if(!isFinite(v)||v<mn||v>mx){box.classList.add("bad");err.textContent="Enter a value between "+fmt(mn)+" and "+fmt(mx)+".";err.hidden=false;invalid=true;return null;}
+    return v;
+  }
+  const ck=id=>$(id).checked;
+  const radio=n=>document.querySelector('input[name="'+n+'"]:checked').value;
+
+  /* ---------- SCAI 2026 reading ---------- */
+  function scai(d){
+    const v=d.v, r={letter:null,rule:"",why:"",chips:[],mod:false};
+    const s5=d.src==="s5", SRC=s5?"S5 checklist":"Table 2";
+    const clin=[],bio=[],inst=[],ext=[];
+    const lacC=v.lac!==null&&(s5?v.lac>2:v.lac>=2), lacE=v.lac!==null&&(s5?v.lac>8:v.lac>=8);
+    const acid=(v.ph!==null&&(s5?v.ph<7.2:v.ph<=7.2))||(!s5&&v.bd!==null&&v.bd>10);
+    const hrB=v.hr!==null&&(s5?(v.hr>100&&!ck("tachy")):v.hr>=100);
+    if(ck("skin")) clin.push("cold or mottled skin");
+    if(ck("mental")) clin.push("altered mental status");
+    if(ck("olig")) clin.push("oliguria");
+    if(lacC) bio.push("lactate "+fmt(v.lac));
+    if(ck("creat")) bio.push("rising creatinine");
+    if(ck("transam")) bio.push("raised transaminases");
+    if(v.sbp!==null&&v.sbp<90) inst.push("SBP "+fmt(v.sbp));
+    if(v.map!==null&&v.map<60) inst.push("MAP "+fmt(v.map));
+    if(ck("drop30")) inst.push("SBP drop >30");
+    if(hrB) inst.push("HR "+fmt(v.hr));
+    const hypo=clin.length+bio.length>0, bad=d.traj==="worsening"||d.traj==="flat";
+    if(lacE) ext.push("lactate "+fmt(v.lac)+" mmol/L");
+    if(ck("profound")) ext.push("profound hypotension despite maximal support");
+    if(ck("boli")) ext.push("vasopressor boluses");
+    if(ck("cpr")) ext.push("CPR or circulatory collapse");
+    if(ck("mof")) ext.push("severe multiorgan failure");
+    if(acid&&hypo) ext.push("severe acidosis with hypoperfusion");
+    Object.assign(d,{clin,bio,inst,ext,hypo,bad,lacC,lacE});
+    if(ext.length){r.letter="E";r.rule="Circulatory collapse criteria";r.why="Ongoing or impending collapse: <b>"+ext.join(", ")+"</b>.";}
+    else if(hypo){
+      const ev=clin.concat(bio).join(", ");
+      if(bad){r.letter="D";r.rule="Hypoperfusion + unfavourable trajectory";r.why="Hypoperfusion (<b>"+ev+"</b>) "+(d.traj==="worsening"?"worsening at 2–3 h":"not improved at 4–6 h")+" despite the initial strategy.";}
+      else{r.letter="C";r.rule="Hypoperfusion";r.why="Hypoperfusion: <b>"+ev+"</b>"+(inst.length?"; instability: "+inst.join(", "):", with preserved pressure and rate")+".";
+        if(!inst.length&&d.sup===0) r.chips.push(["warn","Normotensive hypoperfusion: C, not B"]);
+        if(d.traj==="first") r.chips.push(["","D cannot be assigned at the first assessment: restage at 2–3 h"]);}
+    }
+    else if(d.sup>0&&d.forshock){r.letter="C";r.rule="Recovery pathway (Fig. 1; S5)";r.why="No marker of hypoperfusion with <b>"+d.sup+" support"+(d.sup===1?"":"s")+" in place</b>: perfusion normalised on support. The S5 checklist lists among the findings of C the need for support to normalise CI or perfusion. If it stays normal after removal: B or A.";}
+    else if(inst.length){r.letter="B";r.rule="Instability without hypoperfusion";r.why="Haemodynamic instability (<b>"+inst.join(", ")+"</b>) without hypoperfusion.";}
+    else if(d.ctx!=="none"){r.letter="A";r.rule="At risk, stable";r.why="No instability or hypoperfusion in a setting of concrete risk.";}
+    else{r.rule="Out of scope";r.why="No stage criterion and no acute or high-risk setting. For stable outpatient heart failure INTERMACS and NYHA apply.";}
+    if(acid&&!hypo) r.chips.push(["warn","Acidosis without hypoperfusion: check its origin before counting it as an E criterion"]);
+    if(v.lac===2) r.chips.push(["warn","Lactate 2.0: hypoperfusion by Table 2 (≥2), not by the S5 checklist (>2)"]);
+    if(v.lac===8) r.chips.push(["warn","Lactate 8.0: stage E by Table 2 (≥8), not by the S5 checklist (>8)"]);
+    if(v.ph===7.2) r.chips.push(["warn","pH 7.2: E criterion by Table 2 (≤7.2), not by the S5 checklist (<7.2)"]);
+    if(v.hr===100) r.chips.push(["warn","HR 100: tachycardia by Table 2 (≥100), not by the S5 checklist (>100)"]);
+    if(ck("tachy")&&v.hr!==null&&v.hr>=100) r.chips.push(["",s5?"Tachyarrhythmia: HR excluded from the B criteria (S5)":"Tachyarrhythmia: the S5 checklist would exclude HR from the B criteria"]);
+    if(d.sup>0&&!d.forshock) r.chips.push(["","Supports not started for shock: therapy does not define the stage"]);
+    if(d.ctx==="none"&&r.letter&&r.letter!=="A") r.chips.push(["warn","Non-acute setting: check the scope of application"]);
+    const notA=(v.ci!==null&&(s5?v.ci<=2.5:v.ci<2.5))||(v.cvp!==null&&v.cvp>=10)||(v.pcwp!==null&&v.pcwp>=15)||(v.sat!==null&&(s5?v.sat<=65:v.sat<65));
+    if(r.letter==="A"&&notA) r.chips.push(["warn","Invasive haemodynamics not compatible with stage A ("+SRC+")"]);
+    if((r.letter==="A"||r.letter==="B")&&v.ci!==null&&v.ci<2.2) r.chips.push(["warn","CI <2.2: a stage C finding, look for hypoperfusion"]);
+    if(r.letter==="A"&&v.sbp!==null&&v.sbp>=90&&(s5?v.sbp<=100:v.sbp<100)) r.chips.push(["warn","SBP 90–"+(s5?"100":"99")+": stage A requires SBP "+(s5?">100":"≥100")+" or baseline; undescribed zone"]);
+    if(d.ca!=="none"){ if(d.neuro==="coma"){r.mod=true;r.chips.unshift(["mod","+ “arrest” modifier"]);} else r.chips.push(["","Arrest without suspected anoxic injury: no modifier"]); }
+    return r;
+  }
+
+  /* ---------- CSWG 2026 reading ---------- */
+  function cswg(d){
+    const v=d.v, r={letter:null,matrix:null,col:null,sat:[],rule:"",why:"",chips:[],mod:false,ihca:false,na:false};
+    if(v.sbp===null||v.lac===null){r.na=true;r.rule="Not calculable";r.why="SBP and lactate are needed. In the CSWG registry patients without lactate were excluded from stage calculation.";
+      if(d.ca==="ihca"){r.letter="E";r.ihca=true;r.rule="IHCA";r.why="IHCA: automatic stage E according to Table 2. Without SBP and lactate the matrix cannot be calculated.";}
+      return r;}
+    COLS.forEach(c=>{ if(comb(c.o2,comb(c.o1,SB[c.sb][0](v.sbp),LA[c.la][0](v.lac)),NN[c.n][0](d.sup))){ r.sat.push(c.id); if(!r.col||ORD[c.s]>ORD[COLS.find(x=>x.id===r.col).s]) r.col=c.id; }});
+    if(r.col){
+      const c=COLS.find(x=>x.id===r.col);
+      r.matrix=c.s; r.letter=c.s;
+      r.rule="Column "+CLAB[c.id]+": SBP "+SB[c.sb][1]+" "+c.o1+" lactate "+LA[c.la][1]+" "+c.o2+" "+NN[c.n][1]+" supports";
+      const txt={A:"SBP ≥90, lactate ≤2, no support: no shock according to the matrix.",
+        B:"SBP 60–<90 or lactate >2–5, without supports.",
+        C1:"Hypotension and lactate >2–5 together, without supports.",
+        C2:"SBP ≥90 and lactate ≤2 with 1–2 supports: classic shock responding to treatment.",
+        D1:"Lactate >5–10 without supports.",
+        D2:"Hypotension or lactate >2–10 persisting despite 1–2 supports.",
+        D3:"3–4 simultaneous supports.",
+        E:(v.sbp<60?"SBP <60":"")+(v.lac>10?(v.sbp<60?", ":"")+"lactate >10":"")+(d.sup>=5?((v.sbp<60||v.lac>10)?", ":"")+d.sup+" supports":"")+"."};
+      r.why=txt[c.id];
+      if(c.id==="C2"&&!d.forshock){r.letter=null;r.na=true;r.rule="Rule C (2) not applicable";r.why="Stage C by count applies only with a diagnosis of cardiogenic shock: empirical inotropes in heart failure and Impella for high-risk PCI are excluded.";}
+      if(r.sat.length>1&&r.letter) r.chips.push(["","True columns: "+r.sat.map(x=>CLAB[x]).join(", ")+" · the most severe applies"]);
+    } else {r.na=true;r.rule="No column met";r.why="The combination does not fit any column of the matrix.";}
+    if(d.ca==="ohca"){r.mod=true;r.chips.unshift(["mod","+ OHCA modifier"]);}
+    if(d.ca==="ihca"){r.ihca=true;r.chips.unshift(["mod","IHCA"]); if(r.letter!=="E"){r.why="IHCA: automatic stage E according to Table 2. From the matrix alone: "+(r.matrix||"no stage")+".";r.letter="E";r.rule="IHCA → E (Table 2)";}
+      r.chips.push(["warn","Criterion not formalised: the Central Illustration reports “likely E”"]);}
+    return r;
+  }
+
+  /* ---------- Explaining divergences ---------- */
+  function reasons(d,S,C){
+    const v=d.v, out=[], s=S.letter, c=C.letter, o=x=>x?ORD[x]:-1;
+    const add=(cat,k,t,x)=>out.push({cat,k,t,x});
+    const col=C.col, sup=d.sup;
+    if(s&&c&&s!==c){
+      if(col==="B"&&sup===0&&v.sbp>=90&&v.lac>2&&v.lac<=5&&s!=="B")
+        add("Disagreement of principle","principio","Normotensive hypoperfusion","SCAI 2026 classifies it as C and explicitly states its disagreement with the CSWG reading. The CSWG 2026 matrix keeps it in B: SBP ≥90 or lactate >2–5, without supports.");
+      if(v.lac===2&&d.src==="t2"&&s!=="A"&&s!=="B"&&o(c)<o(s))
+        add("Different thresholds","soglie","Lactate exactly 2.0","It is hypoperfusion by SCAI Table 2 (≥2 mmol/L), not by the S5 checklist of the same document (>2) nor by CSWG (0–2). With the S5 checklist the divergence disappears.");
+      if(d.hypo&&!d.lacC&&o(c)<o(s)&&s!=="E")
+        add("Variables not shared","var","Hypoperfusion without raised lactate","CSWG recognises hypoperfusion only from a lactate >2 mmol/L. Clinical signs, urine output and organ markers do not enter the matrix. For SCAI a near-normal lactate does not exclude hypoperfusion, especially in HF-CS.");
+      if(s==="B"&&c==="A")
+        add("Variables not shared","var","Instability with SBP ≥90","CSWG uses SBP only: MAP <60, drop >30 mmHg and tachycardia do not enter the matrix.");
+      if(col==="D1"&&o(s)<3)
+        add("Role of time","tempo","Lactate >5–10 at first contact","For CSWG it is D already at the first assessment, even without supports. For SCAI D requires failure of a strategy already started.");
+      if(col==="D2"&&o(s)<3)
+        add("Role of time","tempo","Hypotension or lactate on 1–2 supports","CSWG reads hypotension or lactate >2 on 1–2 supports as persistence despite therapy, hence D. SCAI asks to observe the response: clear worsening at 2–3 h or failure to improve at 4–6 h.");
+      if(col==="D3"&&o(s)<3)
+        add("Disagreement of principle","principio","3–4 simultaneous supports","With 3–4 supports CSWG assigns D regardless of values. For SCAI type and intensity of therapy do not define the stage: if perfusion is normalised on support the patient is C (recovery pathway).");
+      if(sup>=5&&c==="E"&&s!=="E"&&!C.ihca)
+        add("Disagreement of principle","principio","≥5 supports","For CSWG ≥5 drugs and devices are stage E. For SCAI no device, ECLS included, defines E on its own: haemodynamic and metabolic status is what counts.");
+      if(d.lacE&&v.lac<=10&&s==="E"&&c!=="E")
+        add("Different thresholds","soglie","Metabolic threshold for E","Lactate "+(d.src==="s5"?">8":"≥8")+" mmol/L is E for SCAI ("+(d.src==="s5"?"S5 checklist":"Table 2")+"); CSWG requires lactate >10.");
+      if(v.sbp<60&&c==="E"&&s!=="E")
+        add("Different thresholds","soglie","SBP <60 mmHg","For CSWG it is E already at the first reading. For SCAI E requires profound hypotension despite maximal support, vasopressor boluses, lactate ≥8 or CPR.");
+      if(s==="E"&&(ck("profound")||ck("boli")||ck("cpr")||ck("mof")||d.ext.some(x=>x.startsWith("severe acidosis")))&&c!=="E")
+        add("Variables not shared","var","Clinical and metabolic criteria for E","Vasopressor boluses, CPR, profound hypotension despite maximal support, multiorgan failure and severe acidosis have no counterpart in the CSWG matrix, which removed pH.");
+      if(s==="D"&&o(c)<3)
+        add("Role of time","tempo","Clinical trajectory","SCAI assigns D for worsening or failure to improve after the initial strategy. CSWG does not use trajectory as a criterion: it reconstructs it by restaging at 6 h intervals.");
+      if(C.ihca&&c==="E"&&s!=="E")
+        add("Cardiac arrest","arresto","IHCA","For CSWG IHCA is automatic stage E (CSWG Table 2). For SCAI arrest does not determine the stage, except refractory arrest (Fig. 7): it is a modifier, reserved for suspected anoxic injury.");
+      if(!out.length) add("Combination of criteria","var","Different rules on the same data","The two readings use different thresholds and variables: compare the rule shown under each letter.");
+    }
+    if(!s&&c) add("Scope","var","Outside the SCAI scope","SCAI applies to acute or acute-on-chronic events, high-risk procedures and high-risk chronic heart failure. CSWG assigns a stage to anyone with SBP and lactate.");
+    if(s&&!c&&!C.ihca) add("Required variables","var","CSWG not calculable",C.why);
+    if(d.ca!=="none"&&(S.mod!==C.mod||d.ca==="ihca")){
+      add("Cardiac arrest","arresto","Modifier criterion","SCAI applies the “arrest” modifier for arrest with suspected anoxic injury (Fig. 1, S5 checklist), whatever the location. CSWG decides by location: OHCA is a modifier, IHCA leads to E.");
+    }
+    return out;
+  }
+
+  /* ---------- Rendering ---------- */
+  function paintLetter(el,l,na){el.className="letter"+(l?" s"+l:" na");el.textContent=l||"–";}
+  function chips(el,list){el.innerHTML="";list.forEach(([cls,t])=>{const s=document.createElement("span");s.className="chip "+cls;s.textContent=t;el.appendChild(s);});}
+
+  function update(){
+    invalid=false;
+    const v={}; Object.keys(RANGES).forEach(k=>v[k]=parse(k));
+    const d={v,ctx:radio("ctx"),src:radio("src"),traj:radio("traj"),ca:radio("ca"),neuro:radio("neuro"),sup:st.drugs+st.dev,forshock:ck("forshock")};
+    document.querySelectorAll('input[name="neuro"]').forEach(x=>x.disabled=d.ca==="none");
+    if(invalid){
+      ["s","c"].forEach(p=>{paintLetter($(p+"-letter"),null);$(p+"-title").textContent="Values to correct";$(p+"-rule").textContent="";$(p+"-why").textContent="Correct the highlighted fields.";chips($(p+"-chips"),[]);});
+      setVerdict("na","Data to correct",[]); bar(null,null,"–"); hi(null,null,[]); return;
+    }
+    const S=scai(d), C=cswg(d);
+    paintLetter($("s-letter"),S.letter);
+    $("s-title").textContent=S.letter?"Stage "+S.letter+" · "+SNAME[S.letter]+(S.mod?" + arrest":""):"No stage";
+    $("s-rule").textContent=S.rule; $("s-why").innerHTML=S.why; chips($("s-chips"),S.chips);
+    paintLetter($("c-letter"),C.letter);
+    $("c-title").textContent=C.letter?"Stage "+C.letter+(C.letter==="A"?" · No CS":"")+(C.mod?" + OHCA":""):(C.na?"No stage":"–");
+    $("c-rule").textContent=C.rule; $("c-why").innerHTML=C.why; chips($("c-chips"),C.chips);
+    const list=reasons(d,S,C);
+    let kind,title;
+    if(!S.letter&&!C.letter){kind="na";title="No stage assignable";}
+    else if(S.letter===C.letter&&S.mod===C.mod&&d.ca!=="ihca"){kind="ok";title="Same letter: stage "+S.letter+(S.mod?" with modifier":"");}
+    else if(S.letter===C.letter){kind="no";title="Same letter, different reading of the arrest";}
+    else{kind="no";title="SCAI "+(S.letter||"–")+" · CSWG "+(C.letter||"–");}
+    setVerdict(kind,title,list);
+    bar(S.letter,C.letter,kind==="ok"?"Agree":kind==="no"?"Disagree":"–");
+    hi(S.letter,C.col,C.sat);
+  }
+  function setVerdict(kind,title,list){
+    const p=$("v-pill"); p.className="pill "+kind; p.textContent=kind==="ok"?"Agree":kind==="no"?"Disagree":"–";
+    $("v-title").textContent=title;
+    const ul=$("v-list"); ul.innerHTML="";
+    list.forEach(r=>{const li=document.createElement("li");li.className="k-"+r.k;li.innerHTML='<span class="r-cat">'+r.cat+'</span><span class="r-t">'+r.t+'</span><span class="r-x">'+r.x+'</span>';ul.appendChild(li);});
+    const e=$("v-empty");
+    if(!list.length&&kind==="ok"){e.hidden=false;e.textContent="With these data the criteria of the two systems lead to the same letter.";}
+    else e.hidden=true;
+  }
+  function hi(s,col,sat){
+    const ms=$("mxs"), mc=$("mxc");
+    ms.classList.toggle("has-on",!!s); ms.querySelectorAll(".col").forEach(e=>e.classList.toggle("on",e.dataset.s===s));
+    mc.classList.toggle("has-on",!!col); mc.querySelectorAll(".col").forEach(e=>{e.classList.toggle("on",e.dataset.c===col);e.classList.toggle("alsoon",e.dataset.c!==col&&sat.includes(e.dataset.c));});
+  }
+  function bar(s,c,txt){const bs=$("b-s"),bc=$("b-c");bs.className="bl"+(s?" s"+s:"");bs.textContent=s||"–";bc.className="bl"+(c?" s"+c:"");bc.textContent=c||"–";$("b-v").textContent=txt;}
+
+  /* ---------- Cases ---------- */
+  const BASE={ctx:"acute",sbp:"",map:"",hr:"",drop30:false,lac:"",ph:"",bd:"",skin:false,mental:false,olig:false,creat:false,transam:false,drugs:0,dev:0,forshock:true,traj:"first",profound:false,boli:false,cpr:false,ca:"none",neuro:"coma",ci:"",pcwp:"",cvp:"",sat:""};
+  const CASES=[
+    {g:"ok",n:"Classic C",d:{sbp:82,map:60,hr:108,lac:3.4,skin:true,olig:true}},
+    {g:"ok",n:"Worsening D",d:{sbp:78,map:56,hr:118,lac:6.2,skin:true,mental:true,olig:true,drugs:2,dev:1,traj:"worsening"}},
+    {g:"no",n:"Normotensive hypoperfusion",d:{sbp:104,map:76,hr:98,lac:3.6,olig:true}},
+    {g:"no",n:"HF-CS, normal lactate",d:{sbp:96,map:70,hr:92,lac:1.7,skin:true,olig:true,creat:true,ci:1.7,pcwp:26}},
+    {g:"no",n:"Lactate 6.5 at first contact",d:{sbp:94,map:68,hr:112,lac:6.5,skin:true}},
+    {g:"no",n:"SBP 86 on one vasopressor",d:{sbp:86,map:62,hr:104,lac:3.1,skin:true,olig:true,drugs:1}},
+    {g:"no",n:"Normalised on 3 supports",d:{sbp:104,map:74,hr:92,lac:1.4,drugs:2,dev:1,traj:"improving"}},
+    {g:"no",n:"VA-ECMO + IABP, 3 drugs",d:{sbp:96,map:70,hr:90,lac:2.6,drugs:3,dev:2,traj:"improving"}},
+    {g:"no",n:"Lactate 9",d:{sbp:92,map:66,hr:120,lac:9,skin:true,mental:true,drugs:1}},
+    {g:"no",n:"Isolated lactate 2.0",d:{sbp:104,map:76,hr:88,lac:2}},
+    {g:"no",n:"SBP 56 at presentation",d:{sbp:56,map:40,hr:124,lac:3.8,skin:true,mental:true}},
+    {g:"no",n:"OHCA, awake patient",d:{sbp:84,map:60,hr:100,lac:2.8,drugs:1,ca:"ohca",neuro:"awake"}},
+    {g:"no",n:"IHCA, comatose",d:{sbp:88,map:58,hr:110,lac:4.2,skin:true,drugs:2,ca:"ihca",neuro:"coma"}}
+  ];
+  function load(i){
+    const c=Object.assign({},BASE,CASES[i].d);
+    ["sbp","map","hr","lac","ph","bd","ci","pcwp","cvp","sat"].forEach(k=>$(k).value=c[k]===""?"":fmt(c[k]));
+    ["drop30","tachy","skin","mental","olig","creat","transam","forshock","profound","boli","cpr","mof"].forEach(k=>$(k).checked=!!c[k]);
+    $("ctx-"+c.ctx).checked=true; $("traj-"+c.traj).checked=true; $("ca-"+c.ca).checked=true; $("neuro-"+c.neuro).checked=true;
+    $("inv").open=!!(c.ci||c.pcwp||c.cvp||c.sat);
+    setStep("drugs",c.drugs); setStep("dev",c.dev);
+    document.querySelectorAll(".case").forEach(b=>b.setAttribute("aria-pressed",b.dataset.i==String(i)?"true":"false"));
+    update();
+  }
+  CASES.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.className="case";b.dataset.i=i;b.textContent=c.n;b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>load(i));$(c.g==="ok"?"cases-ok":"cases-no").appendChild(b);});
+  function touched(){document.querySelectorAll(".case").forEach(b=>b.setAttribute("aria-pressed","false"));}
+
+  $("form").addEventListener("input",()=>{touched();update();});
+  $("form").addEventListener("change",()=>{touched();update();});
+  $("form").addEventListener("submit",e=>e.preventDefault());
+  $("reset").addEventListener("click",()=>{
+    ["sbp","map","hr","lac","ph","bd","ci","pcwp","cvp","sat"].forEach(k=>$(k).value="");
+    $("form").querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=false); $("forshock").checked=true;
+    $("ctx-acute").checked=true;$("src-t2").checked=true;$("traj-first").checked=true;$("ca-none").checked=true;$("neuro-coma").checked=true;
+    setStep("drugs",0);setStep("dev",0);touched();update();$("sbp").focus();
+  });
+  $("swap").addEventListener("click",()=>{const r=$("root"),on=r.dataset.swap!=="1";r.dataset.swap=on?"1":"0";$("swap").setAttribute("aria-pressed",on?"true":"false");
+  });
+  const barEl=$("bar");
+  barEl.addEventListener("click",()=>{const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;$("results").scrollIntoView({behavior:rm?"auto":"smooth",block:"start"});});
+  if("IntersectionObserver" in window){new IntersectionObserver(es=>es.forEach(e=>barEl.classList.toggle("off",e.isIntersecting)),{threshold:0.3}).observe($("results"));}
+
+  setStep("drugs",0); setStep("dev",0);
+  load(2);
+})();
+</script>
+</body>
+</html>
